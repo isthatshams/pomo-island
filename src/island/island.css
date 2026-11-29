@@ -1,0 +1,259 @@
+html[data-window="island"],
+html[data-window="island"] body {
+  margin: 0;
+  overflow: hidden;
+  background: transparent !important;
+  user-select: none;
+  -webkit-user-select: none;
+  cursor: default;
+}
+
+/* Springs measured from Alcove (tryalcove.com), converted to CSS linear() curves.
+   width:  stiffness 150 / damping 20 (grow) · 150 / 16 (shrink)
+   height: stiffness 250 / damping 21 (grow) · 250 / 25 (shrink) */
+.stage {
+  display: flex;
+  justify-content: center;
+  width: 100vw;
+  height: 100vh;
+  --w-open: linear(0, 0.029, 0.101, 0.197, 0.304, 0.412, 0.515, 0.608, 0.691, 0.762, 0.821, 0.87, 0.909, 0.94, 0.963, 0.98, 0.992, 1.001, 1.006, 1.01, 1.011, 1.012, 1.011, 1.011, 1.009, 1.008, 1.007, 1.006, 1.005, 1.004, 1.003, 1.002, 1.002, 1.001, 1);
+  --w-close: linear(0, 0.043, 0.148, 0.285, 0.434, 0.578, 0.707, 0.817, 0.904, 0.969, 1.015, 1.045, 1.061, 1.066, 1.065, 1.059, 1.05, 1.04, 1.03, 1.021, 1.014, 1.008, 1.003, 1, 0.997, 0.996, 0.996, 0.996, 0.996, 0.997, 0.997, 0.998, 0.998, 0.999, 1);
+  --h-open: linear(0, 0.043, 0.149, 0.288, 0.436, 0.58, 0.708, 0.816, 0.902, 0.966, 1.011, 1.04, 1.055, 1.061, 1.06, 1.054, 1.046, 1.037, 1.028, 1.02, 1.013, 1.007, 1.003, 1, 0.998, 0.997, 0.996, 0.996, 0.997, 0.997, 0.998, 0.998, 0.999, 0.999, 1);
+  --h-close: linear(0, 0.029, 0.1, 0.195, 0.302, 0.411, 0.515, 0.61, 0.695, 0.768, 0.828, 0.878, 0.918, 0.949, 0.972, 0.99, 1.002, 1.009, 1.014, 1.017, 1.017, 1.017, 1.016, 1.014, 1.012, 1.01, 1.009, 1.007, 1.005, 1.004, 1.003, 1.002, 1.001, 1.001, 1);
+}
+
+/* One continuous black shape: flat top flush with the bezel, rounded bottom, nothing else. */
+.shape {
+  position: relative;
+  flex: none;
+  background: #000;
+  border-radius: 0 0 var(--rb) var(--rb);
+  transition:
+    width 0.72s var(--w-open),
+    height 0.68s var(--h-open),
+    border-radius 0.68s var(--h-open),
+    opacity 0.2s ease;
+}
+.shape.shrinking {
+  transition:
+    width 0.87s var(--w-close),
+    height 0.55s var(--h-close),
+    border-radius 0.55s var(--h-close),
+    opacity 0.2s ease 0.15s;
+}
+.clip {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  border-radius: inherit;
+}
+
+/* ---------- compact (live activity around the notch) ---------- */
+.pill {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 14px 0 12px;
+  border: 0;
+  background: none;
+  color: var(--i-fg);
+  font: inherit;
+  transition:
+    opacity 0.25s ease,
+    filter 0.25s ease;
+}
+.pill.off {
+  opacity: 0;
+  filter: blur(6px);
+}
+.pill .time {
+  font: 600 13px/1 var(--i-rounded);
+  font-variant-numeric: tabular-nums;
+  color: var(--i-accent);
+}
+.is-break .pill .time {
+  color: var(--break);
+}
+.is-paused .pill .time {
+  color: var(--i-dim);
+}
+.pill .saved {
+  font: 600 13px/1 var(--i-rounded);
+  color: var(--break);
+}
+.ring circle {
+  fill: none;
+  stroke-width: 2.6;
+}
+.ring .track {
+  stroke: color-mix(in srgb, var(--i-accent) 24%, transparent);
+}
+.ring .prog {
+  stroke: var(--i-accent);
+  stroke-linecap: round;
+  transition: stroke-dashoffset 0.95s linear;
+}
+.is-break .ring .track {
+  stroke: color-mix(in srgb, var(--break) 24%, transparent);
+}
+.is-break .ring .prog {
+  stroke: var(--break);
+}
+.is-paused .ring .prog {
+  stroke: var(--i-dim);
+}
+.ring .badge {
+  fill: #ff9f0a;
+  stroke: none;
+}
+
+/* ---------- expanded content: fades in from a blur, narrow → full width (Alcove) ---------- */
+.body {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  padding: 0 22px 20px;
+  transform-origin: 50% 0;
+  animation:
+    body-in 0.68s var(--h-open) 0.05s both,
+    body-fade 0.3s ease 0.05s both;
+}
+.body.leaving {
+  animation: none;
+  opacity: 0;
+  filter: blur(10px);
+  transform: scaleX(0.75);
+  transition:
+    opacity 0.2s ease,
+    filter 0.25s ease,
+    transform 0.4s var(--h-close);
+}
+@keyframes body-in {
+  from {
+    transform: scaleX(0.75);
+    filter: blur(10px);
+  }
+}
+@keyframes body-fade {
+  from {
+    opacity: 0;
+  }
+}
+
+.head {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  margin-bottom: 14px;
+}
+.head h2 {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 600;
+}
+.head .range {
+  margin-left: auto;
+  color: var(--i-dim);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+.foot {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 18px;
+}
+.foot .hint {
+  margin-right: auto;
+  color: var(--i-faint);
+  font-size: 11px;
+}
+
+/* ---------- status: Live Activity layout (controls left, big timer right) ---------- */
+.live {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.live .fill {
+  flex: 1;
+}
+.live .readout {
+  text-align: right;
+  min-width: 0;
+}
+.live .phase {
+  color: var(--i-dim);
+  font-size: 12px;
+  font-weight: 500;
+}
+.live .big {
+  font: 600 40px/1 var(--i-rounded);
+  letter-spacing: -0.01em;
+  font-variant-numeric: tabular-nums;
+  color: var(--i-accent);
+}
+.is-break .live .big {
+  color: var(--break);
+}
+.is-paused .live .big {
+  color: var(--i-dim);
+}
+.subrow {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin-top: 12px;
+}
+.subrow .task {
+  flex: 1;
+  min-width: 0;
+  color: var(--i-dim);
+  font-size: 13px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.subrow .task b {
+  color: var(--i-fg);
+  font-weight: 600;
+}
+.progress {
+  height: 4px;
+  margin-top: 12px;
+  border-radius: 2px;
+  background: rgb(255 255 255 / 0.12);
+  overflow: hidden;
+}
+.progress i {
+  display: block;
+  height: 100%;
+  border-radius: 2px;
+  background: var(--i-accent);
+  transition: width 0.95s linear;
+}
+.is-break .progress i {
+  background: var(--break);
+}
+.is-paused .progress i {
+  background: var(--i-dim);
+}
+
+.notice p {
+  margin: 4px 0 0;
+  color: var(--i-dim);
+  line-height: 1.4;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .shape,
+  .shape.shrinking {
+    transition-duration: 0.01ms;
+  }
+  .body {
+    animation: none;
+  }
+}

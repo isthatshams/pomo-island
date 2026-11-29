@@ -1,0 +1,284 @@
+/* Dark "hardware black" skin for anything rendered inside the island.
+   Also used by the live preview on the Questions page. */
+.isl {
+  --i-bg: #000;
+  --i-fg: #f5f5f7;
+  --i-dim: rgb(245 245 247 / 0.55);
+  --i-faint: rgb(245 245 247 / 0.32);
+  --i-fill: rgb(255 255 255 / 0.08);
+  --i-fill-2: rgb(255 255 255 / 0.14);
+  /* accent lifted a little so it reads on pure black, like iOS Live Activities */
+  --i-accent: color-mix(in srgb, var(--accent) 82%, #fff);
+  --i-rounded: ui-rounded, "SF Pro Rounded", -apple-system, sans-serif;
+  --break: #30d158;
+  --danger: #ff453a;
+  color: var(--i-fg);
+  font: 400 13px/1.38 -apple-system, BlinkMacSystemFont, "SF Pro Text", sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+
+.isl .form {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.isl .q > label {
+  display: block;
+  margin-bottom: 6px;
+  color: var(--i-dim);
+  font-size: 12.5px;
+  font-weight: 500;
+}
+.isl .q .req {
+  margin-left: 6px;
+  color: var(--i-faint);
+  font-weight: 400;
+}
+.isl .field {
+  width: 100%;
+  min-height: 34px;
+  padding: 7px 11px;
+  border: 1px solid transparent;
+  border-radius: 10px;
+  background: var(--i-fill);
+  color: var(--i-fg);
+  font: inherit;
+  font-weight: 500;
+  outline: none;
+  resize: none;
+  user-select: text;
+  -webkit-user-select: text;
+  transition: background 0.15s, border-color 0.15s;
+}
+.isl textarea.field {
+  line-height: 1.45;
+}
+.isl .field::placeholder {
+  color: var(--i-faint);
+}
+.isl .field:focus,
+.isl .field:focus-within {
+  background: var(--i-fill-2);
+  border-color: color-mix(in srgb, var(--i-accent) 65%, transparent);
+}
+.isl .q.err .field,
+.isl .q.err .scale {
+  border-color: var(--danger);
+  box-shadow: inset 0 0 0 1px var(--danger);
+}
+
+/* rating = one continuous segmented track */
+.isl .scale {
+  display: flex;
+  gap: 2px;
+  padding: 3px;
+  border-radius: 11px;
+  background: var(--i-fill);
+}
+.isl .scale button {
+  flex: 1;
+  height: 30px;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  color: var(--i-dim);
+  font: inherit;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  transition: background 0.15s, color 0.15s;
+}
+.isl .scale button:hover {
+  color: var(--i-fg);
+  background: var(--i-fill);
+}
+.isl .scale button[aria-checked="true"] {
+  background: #fff;
+  color: #000;
+}
+.isl .scale-ends {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 5px;
+  padding: 0 4px;
+  color: var(--i-faint);
+  font-size: 11.5px;
+}
+
+.isl .chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.isl .chip {
+  height: 30px;
+  padding: 0 13px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--i-fill);
+  color: var(--i-fg);
+  font: inherit;
+  font-weight: 600;
+  transition: background 0.15s;
+}
+.isl .chip:hover {
+  background: var(--i-fill-2);
+}
+.isl .chip[aria-checked="true"],
+.isl .chip[aria-pressed="true"] {
+  background: #fff;
+  color: #000;
+}
+
+.isl .suggest {
+  list-style: none;
+  margin: 6px 0 0;
+  padding: 4px;
+  border-radius: 10px;
+  background: #1c1c1e;
+}
+.isl .suggest li {
+  padding: 6px 9px;
+  border-radius: 7px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.isl .suggest li[aria-selected="true"],
+.isl .suggest li:hover {
+  background: var(--i-fill-2);
+}
+.isl .jira {
+  display: inline-block;
+  margin-right: 7px;
+  padding: 0 6px;
+  border-radius: 5px;
+  background: color-mix(in srgb, var(--accent) 40%, transparent);
+  color: #fff;
+  font-size: 11.5px;
+  font-weight: 700;
+}
+.isl .tagbox {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 6px;
+}
+.isl .tagbox input {
+  flex: 1;
+  min-width: 80px;
+  border: 0;
+  outline: none;
+  background: none;
+  color: inherit;
+  font: inherit;
+}
+.isl .tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 1px 2px 1px 8px;
+  border-radius: 6px;
+  background: var(--i-fill-2);
+  font-size: 12px;
+  font-weight: 600;
+}
+.isl .tag button {
+  display: grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  border: 0;
+  background: none;
+  color: inherit;
+  opacity: 0.6;
+}
+
+/* buttons */
+.isl .ibtn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 32px;
+  padding: 0 15px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--i-fill);
+  color: var(--i-fg);
+  font: inherit;
+  font-weight: 600;
+  transition: background 0.15s, transform 0.15s;
+}
+.isl .ibtn:hover {
+  background: var(--i-fill-2);
+}
+.isl .ibtn:active {
+  transform: scale(0.97);
+}
+.isl .ibtn.solid {
+  background: #fff;
+  color: #000;
+}
+.isl .ibtn.solid:hover {
+  background: #e8e8ed;
+}
+.isl .round {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border: 0;
+  border-radius: 50%;
+  background: var(--i-fill);
+  color: var(--i-fg);
+  transition: background 0.15s, transform 0.15s;
+}
+.isl .round:hover {
+  background: var(--i-fill-2);
+}
+.isl .round:active {
+  transform: scale(0.94);
+}
+.isl .round.solid {
+  background: #fff;
+  color: #000;
+}
+/* iOS Live Activity control: accent glyph on an accent-tinted circle */
+.isl .round.tint {
+  width: 44px;
+  height: 44px;
+  background: color-mix(in srgb, var(--i-accent) 26%, transparent);
+  color: var(--i-accent);
+}
+.isl .round.tint:hover {
+  background: color-mix(in srgb, var(--i-accent) 34%, transparent);
+}
+.isl .round.lg {
+  width: 44px;
+  height: 44px;
+}
+.is-break .isl .round.tint,
+.isl.is-break .round.tint {
+  background: color-mix(in srgb, var(--break) 26%, transparent);
+  color: var(--break);
+}
+/* bare glyph button */
+.isl .glyph {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  color: var(--i-dim);
+  transition: color 0.15s, background 0.15s;
+}
+.isl .glyph:hover {
+  color: var(--i-fg);
+  background: var(--i-fill);
+}
+.isl :is(button, .field):focus-visible {
+  outline: 2px solid var(--i-accent);
+  outline-offset: 2px;
+}

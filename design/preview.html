@@ -1,0 +1,112 @@
+<!doctype html>
+<!-- Dev-only design preview: renders the real UI in a normal browser with a mocked Tauri backend.
+     Open http://localhost:1420/design/preview.html?window=main&theme=light&section=today
+     (window=main|island, theme=light|dark, section=today|history|questions|settings, island=status|checkin|pill) -->
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Pomo Island preview</title>
+    <script>
+      const q = new URLSearchParams(location.search);
+      const label = q.get("window") || "main";
+      const theme = q.get("theme") || "light";
+      const day = new Date();
+      const iso = (h, m) => {
+        const d = new Date(day.getFullYear(), day.getMonth(), day.getDate(), h, m);
+        const off = -d.getTimezoneOffset(), p = (n) => String(Math.floor(Math.abs(n))).padStart(2, "0");
+        return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T${p(h)}:${p(m)}:00${off >= 0 ? "+" : "-"}${p(off / 60)}:${p(off % 60)}`;
+      };
+      const settings = {
+        launchAtLogin: true, activeDays: [0, 1, 2, 3, 4], workStart: "09:00", workEnd: "17:00", autoStartOnSchedule: true,
+        stopOutsideHours: true, workMinutes: 20, shortBreakMinutes: 5, longBreakMinutes: 15, cyclesBeforeLongBreak: 4,
+        autoStartBreaks: true, autoStartWork: true, snoozeMinutes: 5, autoDismissSeconds: 0, idleThresholdMinutes: 5,
+        checkinHotkey: "CmdOrCtrl+Shift+Space", playSound: true, islandMode: "hover", showInDock: false, theme,
+        accent: "system", onboarded: true,
+      };
+      const questions = [
+        { id: 1, label: "Which task are you working on?", type: "task", required: true, options: { placeholder: "Jira key or short title, e.g. PROJ-142" }, condition: null, position: 0, archived: false, version: 1 },
+        { id: 2, label: "What did you do in this block?", type: "long_text", required: true, options: { placeholder: "A short note. It becomes your worklog comment." }, condition: null, position: 1, archived: false, version: 1 },
+        { id: 3, label: "How satisfied are you with this block?", type: "rating", required: true, options: { min: 1, max: 5, lowLabel: "Rough", highLabel: "Great" }, condition: null, position: 2, archived: false, version: 1 },
+        { id: 4, label: "What's slowing you down?", type: "short_text", required: false, options: { placeholder: "Optional" }, condition: { questionId: 3, op: "lte", value: 2 }, position: 3, archived: false, version: 1 },
+      ];
+      const ck = (id, h1, m1, h2, m2, task, note, sat, missed = false) => ({
+        id, sessionId: id, startedAt: iso(h1, m1), endedAt: iso(h2, m2), taskId: 1, taskTitle: missed ? null : task, missed, createdAt: iso(h2, m2),
+        answers: missed ? [] : [
+          { questionId: 1, label: questions[0].label, type: "task", value: { title: task } },
+          { questionId: 2, label: questions[1].label, type: "long_text", value: note },
+          { questionId: 3, label: questions[2].label, type: "rating", value: sat },
+        ],
+      });
+      const checkins = [
+        ck(1, 9, 5, 9, 25, "RID-219 Careers to Hire migration", "Mapped careers_portal_job fields onto the job entity.", 4),
+        ck(2, 9, 30, 9, 50, "RID-219 Careers to Hire migration", "Wrote the migration for application states.", 5),
+        ck(3, 9, 55, 10, 15, "SPR-88 Musaed toolbar a11y audit", "Fixed focus order in the contrast panel.", 3),
+        ck(4, 10, 30, 10, 50, null, null, null, true),
+        ck(5, 10, 55, 11, 15, "Code review", "Reviewed the Tempo sync PR.", 2),
+        ck(6, 11, 20, 11, 40, "RID-219 Careers to Hire migration", "Ran the migration on staging, two edge cases left.", 4),
+      ];
+      const tasks = [
+        { id: 1, title: "RID-219 Careers to Hire migration", source: "local", jiraKey: "RID-219", lastUsedAt: null },
+        { id: 2, title: "SPR-88 Musaed toolbar a11y audit", source: "local", jiraKey: "SPR-88", lastUsedAt: null },
+        { id: 3, title: "Code review", source: "local", jiraKey: null, lastUsedAt: null },
+      ];
+      const snap = { phase: "work", paused: false, remaining: 754, duration: 1200, cycle: 1, cyclesBeforeLongBreak: 4, currentTask: tasks[0].title, hasPending: false, withinSchedule: true, away: false };
+      const geo = { hasNotch: true, notchWidth: 186, topInset: 38, screenWidth: 1512 };
+      const callbacks = {};
+      let cbId = 1;
+      window.__PREVIEW__ = { emit: (event, payload) => (callbacks[event] || []).forEach((f) => f({ event, payload })) };
+      window.__TAURI_INTERNALS__ = {
+        metadata: { currentWindow: { label }, currentWebview: { label, windowLabel: label } },
+        transformCallback: (cb) => { const id = cbId++; window[`_${id}`] = cb; return id; },
+        unregisterCallback: () => {},
+        convertFileSrc: (s) => s,
+        invoke: async (cmd, args) => {
+          switch (cmd) {
+            case "get_settings": return settings;
+            case "list_questions": return questions;
+            case "list_tasks": return tasks;
+            case "current_task": return tasks[0];
+            case "timer_snapshot": return snap;
+            case "list_checkins": return checkins;
+            case "island_geometry": return geo;
+            case "integration_status": return {
+              jiraSite: "acme.atlassian.net", jiraEmail: "", displayName: "Alex Doe", jql: "",
+              jiraConnected: !q.has("nosync"), tempoConnected: !q.has("nosync"), issueCount: 14, issuesSyncedAt: null };
+            case "sync_preview": return [
+              { taskId: 1, title: "PROJ-142 Fix login redirect", jiraKey: "PROJ-142", seconds: 4800, startTime: "09:02:00", blocks: 4,
+                description: "Traced the redirect loop to the SSO callback\nAdded a regression test", sourceDesc: "", status: "new", tempoId: null },
+              { taskId: 2, title: "PROJ-150 Checkout copy", jiraKey: "PROJ-150", seconds: 2400, startTime: "11:10:00", blocks: 2,
+                description: "Updated the empty-cart and error messages", sourceDesc: "", status: "synced", tempoId: "77" },
+              { taskId: 3, title: "Team standup", jiraKey: null, seconds: 1200, startTime: "10:00:00", blocks: 1,
+                description: "", sourceDesc: "", status: "noIssue", tempoId: null },
+            ];
+            case "plugin:event|listen": {
+              (callbacks[args.event] ||= []).push(window[`_${args.handler}`]);
+              return args.handler;
+            }
+            default: return null;
+          }
+        },
+      };
+    </script>
+    <style>
+      html[data-window="island"] body { background: #6b7280 !important; }
+      html[data-window="island"] #root { height: 560px; }
+    </style>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+    <script type="module">
+      const q = new URLSearchParams(location.search);
+      const section = q.get("section");
+      const island = q.get("island");
+      setTimeout(() => {
+        if (section) window.__PREVIEW__.emit("main:navigate", section);
+        if (island === "checkin") window.__PREVIEW__.emit("island:checkin", { sessionId: 7, startedAt: new Date(Date.now() - 1200e3).toISOString(), endedAt: new Date().toISOString(), manual: false });
+        if (island === "status") window.__PREVIEW__.emit("island:hover", true);
+      }, 600);
+    </script>
+  </body>
+</html>
