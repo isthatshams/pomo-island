@@ -1,6 +1,6 @@
 [package]
 name = "pomo-island"
-version = "0.1.0"
+version = "0.1.1"
 description = "Pomodoro work logger with a Dynamic Island style check-in"
 authors = ["shams"]
 edition = "2024"
@@ -25,6 +25,7 @@ chrono = { version = "0.4", features = ["serde"] }
 ureq = { version = "2", features = ["json"] }
 base64 = "0.22"
 keyring = { version = "3", features = ["apple-native", "sync-secret-service", "crypto-rust"] }
+tauri-plugin-updater = "2"
 
 [target.'cfg(target_os = "macos")'.dependencies]
 objc2 = "0.6"

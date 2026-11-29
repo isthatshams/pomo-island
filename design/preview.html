@@ -1,7 +1,7 @@
 <!doctype html>
 <!-- Dev-only design preview: renders the real UI in a normal browser with a mocked Tauri backend.
      Open http://localhost:1420/design/preview.html?window=main&theme=light&section=today
-     (window=main|island, theme=light|dark, section=today|history|questions|settings, island=status|checkin|pill) -->
+     (window=main|island, theme=light|dark, section=today|history|questions|settings, island=status|checkin|pill, update) -->
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
@@ -70,6 +70,7 @@
             case "timer_snapshot": return snap;
             case "list_checkins": return checkins;
             case "island_geometry": return geo;
+            case "update_status": return { version: "0.1.1", available: q.has("update") ? "0.1.2" : null };
             case "integration_status": return {
               jiraSite: "acme.atlassian.net", jiraEmail: "", displayName: "Alex Doe", jql: "",
               jiraConnected: !q.has("nosync"), tempoConnected: !q.has("nosync"), issueCount: 14, issuesSyncedAt: null };

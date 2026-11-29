@@ -14,6 +14,8 @@ jobs:
   build:
     strategy:
       fail-fast: false
+      # Release jobs take turns: each one adds its platforms to the same latest.json.
+      max-parallel: ${{ startsWith(github.ref, 'refs/tags/v') && 1 || 2 }}
       matrix:
         include:
           - os: ubuntu-22.04
@@ -23,6 +25,16 @@ jobs:
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
+
+      - name: Tag matches the app version
+        if: startsWith(github.ref, 'refs/tags/v')
+        shell: bash
+        run: |
+          version=$(jq -r .version src-tauri/tauri.conf.json)
+          if [ "v$version" != "$GITHUB_REF_NAME" ]; then
+            echo "::error::Tag $GITHUB_REF_NAME doesn't match version $version in tauri.conf.json"
+            exit 1
+          fi
 
       - name: Linux system libraries
         if: runner.os == 'Linux'
@@ -49,14 +61,17 @@ jobs:
         working-directory: src-tauri
 
       - name: Build
-        uses: tauri-apps/tauri-action@v0
+        uses: tauri-apps/tauri-action@v1
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          # Only tagged builds make signed update files, so forks and pull requests build without the key.
+          TAURI_SIGNING_PRIVATE_KEY: ${{ startsWith(github.ref, 'refs/tags/v') && secrets.TAURI_SIGNING_PRIVATE_KEY || '' }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ""
         with:
-          args: --bundles ${{ matrix.bundles }}
-          tagName: ${{ startsWith(github.ref, 'refs/tags/') && github.ref_name || '' }}
+          args: --bundles ${{ matrix.bundles }} ${{ startsWith(github.ref, 'refs/tags/v') && '--config src-tauri/tauri.release.conf.json' || '' }}
+          tagName: ${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || '' }}
           releaseName: Pomo Island ${{ github.ref_name }}
-          releaseDraft: false
+          releaseDraft: true
 
       - uses: actions/upload-artifact@v4
         with:
@@ -67,3 +82,22 @@ jobs:
             src-tauri/target/release/bundle/appimage/*.AppImage
             src-tauri/target/release/bundle/dmg/*.dmg
           if-no-files-found: ignore
+
+  # The release stays a draft until every platform is in it, so installed apps never see half of one.
+  publish:
+    needs: build
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - name: Check latest.json covers every platform
+        run: |
+          gh release download "$GITHUB_REF_NAME" --pattern latest.json
+          for key in darwin-aarch64 linux-x86_64-appimage linux-x86_64-deb linux-x86_64-rpm; do
+            jq -e --arg k "$key" '.platforms[$k].signature' latest.json > /dev/null ||
+              { echo "::error::latest.json has no $key entry"; exit 1; }
+          done
+      - name: Publish the release
+        run: gh release edit "$GITHUB_REF_NAME" --draft=false --latest

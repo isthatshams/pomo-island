@@ -1,7 +1,7 @@
 use crate::models::*;
 use crate::timer::{self, PendingCheckin, Snapshot};
 use crate::sync::{self, Jira, SyncEntry, Tempo};
-use crate::{Core, db, export, island};
+use crate::{Core, db, export, island, update};
 use chrono::Local;
 use tauri::{AppHandle, Emitter, Manager, State};
 use tauri_plugin_opener::OpenerExt;
@@ -453,4 +453,21 @@ pub fn open_link(app: AppHandle, core: State<Core>, which: String) -> R<()> {
         _ => return Err(format!("Unknown link {which}")),
     };
     app.opener().open_url(url, None::<&str>).map_err(|e| e.to_string())
+}
+
+// ---------- updates ----------
+
+#[tauri::command]
+pub fn update_status(app: AppHandle) -> update::Status {
+    update::status(&app)
+}
+
+#[tauri::command]
+pub async fn update_check(app: AppHandle) -> R<update::Status> {
+    update::check(&app).await
+}
+
+#[tauri::command]
+pub async fn update_install(app: AppHandle) -> R<()> {
+    update::install(&app).await
 }

@@ -183,6 +183,12 @@ export interface PushResult {
   failed: { title: string; error: string }[];
 }
 
+export interface UpdateStatus {
+  version: string;
+  /** A newer version that can be installed. */
+  available: string | null;
+}
+
 // ---------- commands ----------
 
 export const api = {
@@ -236,6 +242,10 @@ export const api = {
     invoke<PushResult>("sync_push", { day, entries }),
   setAutoSend: (on: boolean) => invoke<IntegrationStatus>("set_auto_send", { on }),
   openLink: (which: "jira-token" | "tempo-token" | "tempo-timesheet") => invoke<void>("open_link", { which }),
+
+  updateStatus: () => invoke<UpdateStatus>("update_status"),
+  updateCheck: () => invoke<UpdateStatus>("update_check"),
+  updateInstall: () => invoke<void>("update_install"),
 };
 
 function toAnswerIn(answers: AnswerMap) {
@@ -298,6 +308,15 @@ export function useIntegration() {
   }, []);
   useEvent<IntegrationStatus>("integration:changed", setS);
   return [s, setS] as const;
+}
+
+export function useUpdate() {
+  const [s, setS] = useState<UpdateStatus | null>(null);
+  useEffect(() => {
+    api.updateStatus().then(setS);
+  }, []);
+  useEvent<UpdateStatus>("update:changed", setS);
+  return s;
 }
 
 /** Tasks for the picker; refreshes when Jira issues are pulled in. */

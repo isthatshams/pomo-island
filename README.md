@@ -17,13 +17,15 @@ can turn each day into worklogs and send them for you.
 - **Jira and Tempo:** pulls your open Jira issues into the task picker. You can review a day and
   send it to Tempo as one worklog per issue, or turn on automatic sending after working hours. Later
   edits update the worklogs already in Tempo instead of creating duplicates.
+- **Updates itself:** it checks GitHub Releases and installs a new version from **Settings → Updates**.
 - **Private by default:** everything is stored in a local SQLite database. API tokens go in the
   system keychain, never in the database.
 
 ## Install
 
-Download the latest build from [Releases](../../releases), or the newest CI build from
-[Actions](../../actions).
+Download the latest build from [Releases](../../releases). Later versions install from
+**Settings → Updates**; on `.deb` and `.rpm` installs that asks for your password. CI builds of
+unreleased changes are under [Actions](../../actions).
 
 | Platform | File |
 | --- | --- |
@@ -73,7 +75,21 @@ sudo apt install libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev
 pnpm tauri build --bundles deb,rpm,appimage
 ```
 
-Builds for both platforms run on GitHub Actions for every push. Pushing a `v*` tag publishes a release.
+Builds for both platforms run on GitHub Actions for pushes to `main` and pull requests.
+
+## Releasing
+
+1. Set the new version in `src-tauri/tauri.conf.json`, `package.json` and `src-tauri/Cargo.toml`, then
+   run `cargo check` in `src-tauri` so `Cargo.lock` follows. Commit and push.
+2. Tag that commit and push the tag: `git tag v0.2.0 && git push origin v0.2.0`.
+
+Actions builds both platforms, signs the update files and publishes the release once `latest.json`
+lists every platform. Installed apps pick it up from there.
+
+Signing needs the `TAURI_SIGNING_PRIVATE_KEY` repository secret, matching the public key in
+`tauri.conf.json`. Keep a backup of that key: installed apps reject updates signed with any other.
+If you fork the project, generate your own with `pnpm tauri signer generate` and change the public
+key and update address.
 
 ## Stack
 

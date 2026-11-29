@@ -2,6 +2,7 @@ import { useRef, useState } from "react";
 import { type IslandMode, type Settings, type Theme, api, useSettings } from "../api";
 import { Toggle, useToast } from "./App";
 import { SyncSection } from "./Sync";
+import { UpdateSection } from "./Updates";
 
 const DAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
 /** The macOS accent palette; "system" follows System Settings → Appearance. */
@@ -269,6 +270,7 @@ export default function SettingsPage() {
       </section>
 
       <SyncSection toast={setToast} />
+      <UpdateSection toast={setToast} />
       <p className="footnote">Changes are saved as you make them.</p>
       {toast}
     </div>
