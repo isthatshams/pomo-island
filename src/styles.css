@@ -145,6 +145,14 @@ textarea {
     0 0 0 100vmax var(--content),
     inset 0 0 0 0.5px var(--separator);
 }
+/* Outside macOS there is no vibrancy behind the window and no traffic lights over the sidebar:
+   fill it solid and drop the room left for the buttons. */
+@supports not (color: -apple-system-control-accent) {
+  .side {
+    padding-top: 8px;
+    background: color-mix(in srgb, var(--label) 6%, var(--content));
+  }
+}
 .navlink {
   display: flex;
   align-items: center;
