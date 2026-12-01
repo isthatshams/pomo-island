@@ -412,6 +412,7 @@ textarea.field {
 /* native popup buttons, steppers, date pickers */
 select.field,
 input[type="time"].field,
+input[type="date"].field,
 input[type="number"].field {
   appearance: auto;
   -webkit-appearance: auto;
@@ -808,6 +809,10 @@ kbd {
   border-radius: 5px;
   background: none;
   text-align: left;
+}
+.menu-pop button:disabled {
+  color: var(--tertiary);
+  pointer-events: none;
 }
 .menu-pop button:hover,
 .menu-pop button:focus-visible {

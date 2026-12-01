@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { Toggle } from "./App";
-import { type IntegrationStatus, type SyncEntry, api, fmtDuration, useIntegration } from "../api";
+import { type IntegrationStatus, type SyncEntry, api, fmtDuration, useIntegration, ymd } from "../api";
 
 const DEFAULT_JQL = "assignee = currentUser() AND statusCategory != Done ORDER BY updated DESC";
 
@@ -323,31 +323,7 @@ export function TempoReview({ day, dateLabel, onClose, onDone }: { day: string; 
   const total = useMemo(() => (entries ?? []).filter((e) => e.status !== "removed").reduce((s, e) => s + e.seconds, 0), [entries]);
   const ready = status?.jiraConnected && status.tempoConnected;
 
-  if (status && !ready) {
-    return (
-      <Sheet title="Send to Tempo" sub={dateLabel} onClose={onClose}>
-        <p className="body-text">
-          Connect {status.jiraConnected ? "Tempo" : "Jira and Tempo"} in Settings first. Your blocks are grouped into one worklog per task, and you
-          review them here before anything is sent.
-        </p>
-        <footer className="sheet-foot">
-          <span className="fill" />
-          <button className="btn" onClick={onClose}>
-            Cancel
-          </button>
-          <button
-            className="btn primary"
-            onClick={() => {
-              onClose();
-              api.openMain("settings");
-            }}
-          >
-            Open Settings
-          </button>
-        </footer>
-      </Sheet>
-    );
-  }
+  if (status && !ready) return <ConnectFirst status={status} sub={dateLabel} onClose={onClose} />;
 
   const send = async () => {
     if (!entries) return;
@@ -457,6 +433,229 @@ export function TempoReview({ day, dateLabel, onClose, onDone }: { day: string; 
         </button>
         <button className="btn primary" onClick={send} disabled={busy || count === 0}>
           {busy ? "Sending…" : `Send ${count} ${count === 1 ? "worklog" : "worklogs"}`}
+        </button>
+      </footer>
+    </Sheet>
+  );
+}
+
+function ConnectFirst({ status, sub, onClose }: { status: IntegrationStatus; sub: string; onClose: () => void }) {
+  return (
+    <Sheet title="Send to Tempo" sub={sub} onClose={onClose}>
+      <p className="body-text">
+        Connect {status.jiraConnected ? "Tempo" : "Jira and Tempo"} in Settings first. Your blocks are grouped into one worklog per task, and you
+        review them here before anything is sent.
+      </p>
+      <footer className="sheet-foot">
+        <span className="fill" />
+        <button className="btn" onClick={onClose}>
+          Cancel
+        </button>
+        <button
+          className="btn primary"
+          onClick={() => {
+            onClose();
+            api.openMain("settings");
+          }}
+        >
+          Open Settings
+        </button>
+      </footer>
+    </Sheet>
+  );
+}
+
+interface DayPlan {
+  day: string;
+  /** New or changed worklogs: what a range send pushes. */
+  send: SyncEntry[];
+  /** Left for the single-day review: deletions from Tempo, and tasks without a Jira key. */
+  removed: number;
+  noIssue: number;
+}
+
+/** Reads each day with filled-in blocks from the local database; nothing goes over the network. */
+async function planRange(from: string, to: string): Promise<DayPlan[]> {
+  const rows = await api.listCheckins(from, to);
+  const days = [...new Set(rows.filter((c) => !c.missed && c.taskId !== null).map((c) => c.startedAt.slice(0, 10)))].sort();
+  return Promise.all(
+    days.map(async (day) => {
+      const es = await api.syncPreview(day);
+      return {
+        day,
+        send: es.filter((e) => e.status === "new" || e.status === "changed"),
+        removed: es.filter((e) => e.status === "removed").length,
+        noIssue: es.filter((e) => e.status === "noIssue").length,
+      };
+    }),
+  );
+}
+
+const dayName = (day: string) => {
+  const [y, m, d] = day.split("-").map(Number);
+  return new Date(y, m - 1, d).toLocaleDateString([], { weekday: "short", day: "numeric", month: "short" });
+};
+const worklogs = (n: number) => `${n} ${n === 1 ? "worklog" : "worklogs"}`;
+
+/** Send every new or changed worklog between two dates (inclusive). */
+export function TempoRangeReview({ initialFrom, initialTo, onClose, onDone }: {
+  initialFrom: string;
+  initialTo: string;
+  onClose: () => void;
+  onDone: (m: string) => void;
+}) {
+  const [status] = useIntegration();
+  const [from, setFrom] = useState(initialFrom);
+  const [to, setTo] = useState(initialTo);
+  const [plan, setPlan] = useState<DayPlan[] | null>(null);
+  const [skipped, setSkipped] = useState<Set<string>>(new Set());
+  const [progress, setProgress] = useState<string | null>(null);
+  const [failed, setFailed] = useState<string[]>([]);
+  const [err, setErr] = useState<string | null>(null);
+  const [reload, setReload] = useState(0);
+  const busy = progress !== null;
+  // A half-typed date input reports "". YYYY-MM-DD strings compare in date order.
+  const invalid = !from || !to ? "Pick both dates." : from > to ? "The start date is after the end date." : null;
+
+  useEffect(() => {
+    setPlan(null);
+    if (invalid) return;
+    let alive = true;
+    planRange(from, to).then(
+      (p) => alive && setPlan(p),
+      (e) => alive && setErr(errText(e)),
+    );
+    return () => {
+      alive = false;
+    };
+  }, [from, to, invalid, reload]);
+
+  const changeDate = (set: (v: string) => void, v: string) => {
+    set(v);
+    setFailed([]);
+    setErr(null);
+  };
+
+  if (status && !(status.jiraConnected && status.tempoConnected)) return <ConnectFirst status={status} sub="Custom range" onClose={onClose} />;
+
+  const sendable = (plan ?? []).filter((d) => d.send.length > 0);
+  const chosen = sendable.filter((d) => !skipped.has(d.day));
+  const count = chosen.reduce((n, d) => n + d.send.length, 0);
+  const seconds = chosen.reduce((n, d) => n + d.send.reduce((s, e) => s + e.seconds, 0), 0);
+  const removed = (plan ?? []).reduce((n, d) => n + d.removed, 0);
+  const noIssue = (plan ?? []).reduce((n, d) => n + d.noIssue, 0);
+
+  const send = async () => {
+    setFailed([]);
+    setErr(null);
+    let created = 0;
+    let updated = 0;
+    const problems: string[] = [];
+    try {
+      for (const [i, d] of chosen.entries()) {
+        setProgress(`Sending day ${i + 1} of ${chosen.length}…`);
+        // No description override: each worklog keeps its current note.
+        const r = await api.syncPush(d.day, d.send.map((e) => ({ taskId: e.taskId })));
+        created += r.created;
+        updated += r.updated;
+        problems.push(...r.failed.map((f) => `${dayName(d.day)}, ${f.title}: ${f.error}`));
+      }
+    } catch (e) {
+      problems.push(errText(e));
+    }
+    setProgress(null);
+    const parts = [created && `sent ${worklogs(created)}`, updated && `updated ${updated}`].filter(Boolean) as string[];
+    const summary = parts.length ? parts.join(", ") : "nothing new to send";
+    if (problems.length) {
+      setFailed(problems);
+      setErr(`Tempo: ${summary}. Some worklogs could not be sent.`);
+      setReload((n) => n + 1);
+    } else {
+      onDone(`Tempo: ${summary[0].toUpperCase()}${summary.slice(1)}`);
+    }
+  };
+
+  const close = () => {
+    if (!busy) onClose();
+  };
+
+  return (
+    <Sheet
+      title="Send a date range to Tempo"
+      sub={count ? `${fmtDuration(Math.round(seconds / 60))} across ${chosen.length} ${chosen.length === 1 ? "day" : "days"}.` : "Both days are included."}
+      onClose={close}
+    >
+      <div style={{ display: "flex", gap: 8, alignItems: "center", marginBottom: 14 }}>
+        <span className="caption">From</span>
+        <input className="field num" type="date" aria-label="From date" max={ymd(new Date())} value={from} disabled={busy} onChange={(e) => changeDate(setFrom, e.target.value)} autoFocus />
+        <span className="caption">to</span>
+        <input className="field num" type="date" aria-label="To date" max={ymd(new Date())} value={to} disabled={busy} onChange={(e) => changeDate(setTo, e.target.value)} />
+      </div>
+      {invalid ? (
+        <p className="error-text" role="alert">
+          {invalid}
+        </p>
+      ) : !plan ? (
+        !err && <p className="body-text">Checking these days…</p>
+      ) : sendable.length === 0 ? (
+        <p className="body-text">Nothing new to send between these dates.</p>
+      ) : (
+        <div className="group sync-list">
+          {sendable.map((d) => (
+            <label key={d.day} className="row sync-row">
+              <input
+                type="checkbox"
+                checked={!skipped.has(d.day)}
+                disabled={busy}
+                onChange={() =>
+                  setSkipped((p) => {
+                    const n = new Set(p);
+                    n.has(d.day) ? n.delete(d.day) : n.add(d.day);
+                    return n;
+                  })
+                }
+              />
+              <div className="label">
+                <div className="sync-title">
+                  {dayName(d.day)}, {fmtDuration(Math.round(d.send.reduce((s, e) => s + e.seconds, 0) / 60))}
+                </div>
+                <small className="num">
+                  {d.send
+                    .map((e) => `${e.jiraKey} ${fmtDuration(Math.round(e.seconds / 60))}${e.status === "changed" ? " (changed)" : ""}`)
+                    .join(" · ")}
+                </small>
+              </div>
+            </label>
+          ))}
+        </div>
+      )}
+      {!invalid && (removed > 0 || noIssue > 0) && (
+        <p className="body-text">
+          Not included:{" "}
+          {[removed && `${removed} to remove from Tempo`, noIssue && `${noIssue} without a Jira key`].filter(Boolean).join(", ")}. Review those one day at a
+          time.
+        </p>
+      )}
+      {err && (
+        <p className="error-text" role="alert" style={{ marginTop: 12 }}>
+          {err}
+        </p>
+      )}
+      {failed.map((f) => (
+        <p key={f} className="error-text">
+          {f}
+        </p>
+      ))}
+      <footer className="sheet-foot">
+        <button className="btn plain" onClick={() => api.openLink("tempo-timesheet")}>
+          Open Tempo
+        </button>
+        <span className="fill" />
+        <button className="btn" onClick={close} disabled={busy}>
+          {failed.length ? "Close" : "Cancel"}
+        </button>
+        <button className="btn primary" onClick={send} disabled={busy || !!invalid || count === 0}>
+          {progress ?? `Send ${worklogs(count)}`}
         </button>
       </footer>
     </Sheet>

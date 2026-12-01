@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import {
   type AnswerMap,
   type Checkin,
@@ -17,7 +17,7 @@ import {
 import { Icon } from "../components/Icon";
 import { QuestionForm } from "../components/QuestionForm";
 import { useToast, useToolbar } from "./App";
-import { TempoReview } from "./Sync";
+import { TempoRangeReview, TempoReview } from "./Sync";
 import { satisfactionOf, summarize, useCheckins } from "./Today";
 
 /** ISO-8601 with the local UTC offset (the DB groups by local date). */
@@ -40,6 +40,8 @@ export default function History({ openReview = { n: 0 } }: { openReview?: { n: n
   const [tasks, setTasks] = useState<Task[]>([]);
   const [editing, setEditing] = useState<Checkin | null>(null);
   const [reviewing, setReviewing] = useState(false);
+  const [customExport, setCustomExport] = useState(false);
+  const [rangeSend, setRangeSend] = useState(false);
   useEffect(() => {
     if (!openReview.n) return;
     const [y, m, d] = (openReview.day ?? "").split("-").map(Number);
@@ -56,10 +58,10 @@ export default function History({ openReview = { n: 0 } }: { openReview?: { n: n
   const shift = (n: number) => setDay((d) => new Date(d.getFullYear(), d.getMonth(), d.getDate() + n));
   const isToday = key === ymd(new Date());
 
-  const exportRange = async (format: "csv" | "json", days: number) => {
-    const from = new Date(day.getFullYear(), day.getMonth(), day.getDate() - (days - 1));
+  const daysBefore = (n: number) => ymd(new Date(day.getFullYear(), day.getMonth(), day.getDate() - n));
+  const exportRange = async (format: ExportFormat, from: string, to: string) => {
     try {
-      const path = await api.exportData(format, ymd(from), key);
+      const path = await api.exportData(format, from, to);
       setToast(`Exported to Downloads: ${path.split("/").pop()}`);
     } catch (e) {
       setToast(`Export failed: ${e}`);
@@ -83,12 +85,28 @@ export default function History({ openReview = { n: 0 } }: { openReview?: { n: n
           Today
         </button>
       )}
-      <ExportMenu onPick={exportRange} />
-      {rows.some((r) => !r.missed) && (
-        <button className="btn primary" onClick={() => setReviewing(true)}>
-          Send to Tempo
-        </button>
-      )}
+      <ToolbarMenu
+        label={
+          <>
+            <Icon name="download" size={13} /> Export
+          </>
+        }
+        items={[
+          { label: "This day as CSV", onPick: () => exportRange("csv", key, key) },
+          { label: "Last 7 days as CSV", onPick: () => exportRange("csv", daysBefore(6), key) },
+          { label: "Last 30 days as CSV", onPick: () => exportRange("csv", daysBefore(29), key) },
+          { label: "Last 30 days as JSON", onPick: () => exportRange("json", daysBefore(29), key) },
+          { label: "Custom range…", onPick: () => setCustomExport(true) },
+        ]}
+      />
+      <ToolbarMenu
+        primary
+        label="Send to Tempo"
+        items={[
+          { label: "This day…", onPick: () => setReviewing(true), disabled: !rows.some((r) => !r.missed) },
+          { label: "Custom range…", onPick: () => setRangeSend(true) },
+        ]}
+      />
     </>,
     [key, isToday, rows],
   );
@@ -176,12 +194,40 @@ export default function History({ openReview = { n: 0 } }: { openReview?: { n: n
           }}
         />
       )}
+      {rangeSend && (
+        <TempoRangeReview
+          initialFrom={daysBefore(6)}
+          initialTo={key}
+          onClose={() => setRangeSend(false)}
+          onDone={(m) => {
+            setRangeSend(false);
+            setToast(m);
+          }}
+        />
+      )}
+      {customExport && (
+        <ExportSheet
+          initialFrom={daysBefore(6)}
+          initialTo={key}
+          onClose={() => setCustomExport(false)}
+          onExport={(f, from, to) => {
+            setCustomExport(false);
+            exportRange(f, from, to);
+          }}
+        />
+      )}
       {toast}
     </div>
   );
 }
 
-function ExportMenu({ onPick }: { onPick: (f: "csv" | "json", days: number) => void }) {
+type ExportFormat = "csv" | "json";
+
+function ToolbarMenu({ label, items, primary }: {
+  label: ReactNode;
+  items: { label: string; onPick: () => void; disabled?: boolean }[];
+  primary?: boolean;
+}) {
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -190,31 +236,91 @@ function ExportMenu({ onPick }: { onPick: (f: "csv" | "json", days: number) => v
     window.addEventListener("mousedown", close);
     return () => window.removeEventListener("mousedown", close);
   }, [open]);
-  const pick = (f: "csv" | "json", d: number) => {
-    setOpen(false);
-    onPick(f, d);
-  };
   return (
     <div className="menu" ref={ref} onKeyDown={(e) => e.key === "Escape" && setOpen(false)}>
-      <button className="btn" onClick={() => setOpen((o) => !o)} aria-expanded={open} aria-haspopup="menu">
-        <Icon name="download" size={13} /> Export
+      <button className={primary ? "btn primary" : "btn"} onClick={() => setOpen((o) => !o)} aria-expanded={open} aria-haspopup="menu">
+        {label}
       </button>
       {open && (
         <div className="menu-pop" role="menu">
-          <button role="menuitem" onClick={() => pick("csv", 1)}>
-            This day as CSV
-          </button>
-          <button role="menuitem" onClick={() => pick("csv", 7)}>
-            Last 7 days as CSV
-          </button>
-          <button role="menuitem" onClick={() => pick("csv", 30)}>
-            Last 30 days as CSV
-          </button>
-          <button role="menuitem" onClick={() => pick("json", 30)}>
-            Last 30 days as JSON
-          </button>
+          {items.map((i) => (
+            <button
+              key={i.label}
+              role="menuitem"
+              disabled={i.disabled}
+              onClick={() => {
+                setOpen(false);
+                i.onPick();
+              }}
+            >
+              {i.label}
+            </button>
+          ))}
         </div>
       )}
+    </div>
+  );
+}
+
+function ExportSheet({ initialFrom, initialTo, onClose, onExport }: {
+  initialFrom: string;
+  initialTo: string;
+  onClose: () => void;
+  onExport: (format: ExportFormat, from: string, to: string) => void;
+}) {
+  const [from, setFrom] = useState(initialFrom);
+  const [to, setTo] = useState(initialTo);
+  const [format, setFormat] = useState<ExportFormat>("csv");
+  const today = ymd(new Date());
+  // A half-typed date input reports "". YYYY-MM-DD strings compare in date order.
+  const error = !from || !to ? "Pick both dates." : from > to ? "The start date is after the end date." : null;
+
+  return (
+    <div className="scrim" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
+      <div className="sheet" role="dialog" aria-modal="true" aria-labelledby="export-sheet-title" onKeyDown={(e) => e.key === "Escape" && onClose()}>
+        <h3 id="export-sheet-title">Export a date range</h3>
+        <p className="sub">Both days are included. The file is saved to Downloads.</p>
+        <form
+          className="form"
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (!error) onExport(format, from, to);
+          }}
+        >
+          <div className="q">
+            <label htmlFor="export-from">From</label>
+            <input id="export-from" className="field num" type="date" max={today} value={from} onChange={(e) => setFrom(e.target.value)} autoFocus />
+          </div>
+          <div className="q">
+            <label htmlFor="export-to">To</label>
+            <input id="export-to" className="field num" type="date" max={today} value={to} onChange={(e) => setTo(e.target.value)} />
+          </div>
+          <div className="q">
+            <label>Format</label>
+            <div className="seg" role="radiogroup" aria-label="Format">
+              {(["csv", "json"] as const).map((f) => (
+                <button key={f} type="button" role="radio" aria-checked={format === f} onClick={() => setFormat(f)}>
+                  {f.toUpperCase()}
+                </button>
+              ))}
+            </div>
+          </div>
+          {error && (
+            <p className="error-text" role="alert">
+              {error}
+            </p>
+          )}
+          <footer>
+            <span className="fill" />
+            <button type="button" className="btn" onClick={onClose}>
+              Cancel
+            </button>
+            <button type="submit" className="btn primary" disabled={!!error}>
+              Export
+            </button>
+          </footer>
+        </form>
+      </div>
     </div>
   );
 }
