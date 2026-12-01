@@ -1,6 +1,6 @@
 [package]
 name = "pomo-island"
-version = "0.1.1"
+version = "0.1.2"
 description = "Pomodoro work logger with a Dynamic Island style check-in"
 authors = ["shams"]
 edition = "2024"
