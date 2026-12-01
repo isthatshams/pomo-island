@@ -172,6 +172,107 @@ html[data-window="island"] body {
   font-size: 11px;
 }
 
+/* ---------- check-in actions ---------- */
+.next {
+  display: flex;
+  gap: 8px;
+  margin-top: 18px;
+}
+.next .choice {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  padding: 10px 14px;
+  border: 0;
+  border-radius: 16px;
+  background: var(--i-fill);
+  color: var(--i-fg);
+  font: inherit;
+  text-align: left;
+  transition: background 0.15s, transform 0.15s;
+}
+.next .choice:hover {
+  background: var(--i-fill-2);
+}
+.next .choice:active {
+  transform: scale(0.98);
+}
+.next .choice.primary {
+  background: #fff;
+  color: #000;
+}
+.next .choice.primary:hover {
+  background: #e8e8ed;
+}
+.next .choice svg {
+  flex: none;
+}
+.next .choice span {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.next .choice b {
+  font-weight: 600;
+  white-space: nowrap;
+}
+.next .choice small {
+  font-size: 11px;
+  opacity: 0.6;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.next .choice kbd {
+  margin-left: auto;
+}
+.next .choice.single {
+  justify-content: center;
+  min-height: 40px;
+}
+.next .choice.single kbd {
+  margin-left: 0;
+}
+.next kbd,
+.later kbd {
+  padding: 0 5px;
+  border-radius: 5px;
+  border: 1px solid color-mix(in srgb, currentColor 25%, transparent);
+  font: 500 10px/15px inherit;
+  font-family: inherit;
+  opacity: 0.6;
+}
+.later {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 10px;
+}
+.later button,
+.foot .quiet {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 6px;
+  border: 0;
+  border-radius: 7px;
+  background: none;
+  color: var(--i-dim);
+  font: inherit;
+  font-size: 12px;
+}
+.later button:hover,
+.foot .quiet:hover {
+  background: var(--i-fill);
+  color: var(--i-fg);
+}
+.next button:focus-visible,
+.later button:focus-visible,
+.foot .quiet:focus-visible {
+  outline: 2px solid var(--i-accent);
+  outline-offset: 2px;
+}
+
 /* ---------- status: Live Activity layout (controls left, big timer right) ---------- */
 .live {
   display: flex;

@@ -1,7 +1,7 @@
 <!doctype html>
 <!-- Dev-only design preview: renders the real UI in a normal browser with a mocked Tauri backend.
      Open http://localhost:1420/design/preview.html?window=main&theme=light&section=today
-     (window=main|island, theme=light|dark, section=today|history|questions|settings, island=status|checkin|pill, update) -->
+     (window=main|island, theme=light|dark, section=today|history|questions|settings, island=status|checkin|pill|breaktime, update, break) -->
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
@@ -20,7 +20,8 @@
       const settings = {
         launchAtLogin: true, activeDays: [0, 1, 2, 3, 4], workStart: "09:00", workEnd: "17:00", autoStartOnSchedule: true,
         stopOutsideHours: true, workMinutes: 20, shortBreakMinutes: 5, longBreakMinutes: 15, cyclesBeforeLongBreak: 4,
-        autoStartBreaks: true, autoStartWork: true, snoozeMinutes: 5, autoDismissSeconds: 0, idleThresholdMinutes: 5,
+        autoStartBreaks: true, autoStartWork: true, pauseOnSleep: false,
+        breakTimeEnabled: true, breakTime: "13:00", breakTimeMinutes: 30, breakReminderMinutes: 5, snoozeMinutes: 5, autoDismissSeconds: 0, idleThresholdMinutes: 5,
         checkinHotkey: "CmdOrCtrl+Shift+Space", playSound: true, islandMode: "hover", showInDock: false, theme,
         accent: "system", onboarded: true,
       };
@@ -51,7 +52,7 @@
         { id: 2, title: "SPR-88 Musaed toolbar a11y audit", source: "local", jiraKey: "SPR-88", lastUsedAt: null },
         { id: 3, title: "Code review", source: "local", jiraKey: null, lastUsedAt: null },
       ];
-      const snap = { phase: "work", paused: false, remaining: 754, duration: 1200, cycle: 1, cyclesBeforeLongBreak: 4, currentTask: tasks[0].title, hasPending: false, withinSchedule: true, away: false };
+      const snap = { phase: q.has("break") ? "shortBreak" : "work", paused: false, remaining: 754, duration: 1200, cycle: 1, cyclesBeforeLongBreak: 4, currentTask: tasks[0].title, hasPending: false, onBreak: q.has("break"), dailyBreak: false, breakDue: q.get("island") === "breaktime", withinSchedule: true, away: false };
       const geo = { hasNotch: true, notchWidth: 186, topInset: 38, screenWidth: 1512 };
       const callbacks = {};
       let cbId = 1;
@@ -106,6 +107,7 @@
       setTimeout(() => {
         if (section) window.__PREVIEW__.emit("main:navigate", section);
         if (island === "checkin") window.__PREVIEW__.emit("island:checkin", { sessionId: 7, startedAt: new Date(Date.now() - 1200e3).toISOString(), endedAt: new Date().toISOString(), manual: false });
+        if (island === "breaktime") window.__PREVIEW__.emit("island:notice", { kind: "breakTime", title: "Break time", body: "Your 30 min break has started. Take it, or stay working and be reminded in 5 min." });
         if (island === "status") window.__PREVIEW__.emit("island:hover", true);
       }, 600);
     </script>

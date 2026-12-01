@@ -23,6 +23,16 @@ pub struct Settings {
     pub cycles_before_long_break: u32,
     pub auto_start_breaks: bool,
     pub auto_start_work: bool,
+    /// Freeze the focus block while the computer (or, on macOS, the display) sleeps.
+    pub pause_on_sleep: bool,
+
+    // Daily break
+    pub break_time_enabled: bool,
+    /// "HH:MM", local time
+    pub break_time: String,
+    pub break_time_minutes: u32,
+    /// How often to ask again while the user keeps working.
+    pub break_reminder_minutes: u32,
 
     // Check-ins
     pub snooze_minutes: u32,
@@ -59,6 +69,11 @@ impl Default for Settings {
             cycles_before_long_break: 4,
             auto_start_breaks: true,
             auto_start_work: true,
+            pause_on_sleep: false,
+            break_time_enabled: false,
+            break_time: "13:00".into(),
+            break_time_minutes: 30,
+            break_reminder_minutes: 5,
             snooze_minutes: 5,
             auto_dismiss_seconds: 120,
             idle_threshold_minutes: 5,

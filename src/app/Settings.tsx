@@ -162,6 +162,51 @@ export default function SettingsPage() {
           </div>
           <Toggle checked={settings.autoStartWork} onChange={(v) => set("autoStartWork", v)} label="Start the next block automatically" />
         </div>
+        <div className="row">
+          <div className="label">
+            <span>Pause during sleep</span>
+            <small>A focus block freezes while the computer or screen sleeps and carries on when you're back. Time asleep isn't logged.</small>
+          </div>
+          <Toggle checked={settings.pauseOnSleep} onChange={(v) => set("pauseOnSleep", v)} label="Pause during sleep" />
+        </div>
+      </div>
+      </section>
+
+      <section className="section">
+      <h2 className="section-title">Daily break</h2>
+      <div className="group">
+        <div className="row">
+          <div className="label">
+            <span>Break at a set time</span>
+            <small>On work days, the island tells you when it starts. Take it, or stay working and be reminded.</small>
+          </div>
+          <Toggle checked={settings.breakTimeEnabled} onChange={(v) => set("breakTimeEnabled", v)} label="Break at a set time" />
+        </div>
+        {settings.breakTimeEnabled && (
+          <>
+            <div className="row">
+              <div className="label">
+                <span>Starts at</span>
+              </div>
+              <input className="field w-time num" type="time" value={settings.breakTime} onChange={(e) => set("breakTime", e.target.value)} aria-label="Break start time" />
+            </div>
+            <div className="row">
+              <div className="label">
+                <span>Lasts</span>
+              </div>
+              {num("breakTimeMinutes", 1, 240, "Daily break length in minutes")}
+              <span className="unit">min</span>
+            </div>
+            <div className="row">
+              <div className="label">
+                <span>Remind me every</span>
+                <small>Until you take the break, skip it, or working hours end.</small>
+              </div>
+              {num("breakReminderMinutes", 1, 120, "Break reminder interval in minutes")}
+              <span className="unit">min</span>
+            </div>
+          </>
+        )}
       </div>
       </section>
 

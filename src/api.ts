@@ -20,6 +20,11 @@ export interface Settings {
   cyclesBeforeLongBreak: number;
   autoStartBreaks: boolean;
   autoStartWork: boolean;
+  pauseOnSleep: boolean;
+  breakTimeEnabled: boolean;
+  breakTime: string;
+  breakTimeMinutes: number;
+  breakReminderMinutes: number;
   snoozeMinutes: number;
   autoDismissSeconds: number;
   idleThresholdMinutes: number;
@@ -128,12 +133,18 @@ export interface Snapshot {
   cyclesBeforeLongBreak: number;
   currentTask: string | null;
   hasPending: boolean;
+  /** On a break, or one is waiting to be started. */
+  onBreak: boolean;
+  /** The running break is the daily one. */
+  dailyBreak: boolean;
+  /** The daily break has started and hasn't been taken. */
+  breakDue: boolean;
   withinSchedule: boolean;
   away: boolean;
 }
 
 export interface Notice {
-  kind: "breakReady" | "breakOver" | "welcomeBack" | "dayDone" | "tempoSent" | "tempoFailed";
+  kind: "breakTime" | "breakReady" | "breakOver" | "welcomeBack" | "dayDone" | "tempoSent" | "tempoFailed";
   title: string;
   body: string;
   /** YYYY-MM-DD, on Tempo notices */
@@ -208,6 +219,10 @@ export const api = {
   pause: () => invoke<void>("timer_pause"),
   resume: () => invoke<void>("timer_resume"),
   skip: () => invoke<void>("timer_skip"),
+  skipBreak: () => invoke<void>("timer_skip_break"),
+  takeDailyBreak: () => invoke<void>("break_take"),
+  deferDailyBreak: () => invoke<void>("break_defer"),
+  dismissDailyBreak: () => invoke<void>("break_dismiss"),
   stop: () => invoke<void>("timer_stop"),
 
   checkinNow: () => invoke<void>("checkin_now"),

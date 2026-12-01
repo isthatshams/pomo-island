@@ -1,5 +1,6 @@
 mod autosend;
 mod commands;
+mod daily_break;
 mod db;
 mod export;
 mod idle;
@@ -110,6 +111,7 @@ pub fn run() {
                 show_main(app.handle(), None);
             }
 
+            timer::restore(app.handle());
             timer::spawn_loop(app.handle().clone());
             island::spawn_hover_watch(app.handle().clone());
 
@@ -151,6 +153,10 @@ pub fn run() {
             commands::timer_pause,
             commands::timer_resume,
             commands::timer_skip,
+            commands::timer_skip_break,
+            commands::break_take,
+            commands::break_defer,
+            commands::break_dismiss,
             commands::timer_stop,
             commands::checkin_now,
             commands::pending_checkin,

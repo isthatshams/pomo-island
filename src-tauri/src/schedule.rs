@@ -1,7 +1,7 @@
 use crate::models::Settings;
 use chrono::{DateTime, Datelike, Local, Timelike};
 
-fn parse_hm(s: &str) -> Option<u32> {
+pub fn parse_hm(s: &str) -> Option<u32> {
     let (h, m) = s.split_once(':')?;
     let (h, m): (u32, u32) = (h.trim().parse().ok()?, m.trim().parse().ok()?);
     (h < 24 && m < 60).then_some(h * 60 + m)

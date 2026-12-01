@@ -102,6 +102,10 @@ export default function Island() {
   );
 
   // ---------- events from Rust ----------
+  const noticeRef = useRef(notice);
+  noticeRef.current = notice;
+  const dropQueuedBreakTime = () => (queue.current = queue.current.filter((n) => n.kind !== "breakTime"));
+
   useEvent<PendingCheckin>(
     "island:checkin",
     async (p) => {
@@ -111,6 +115,11 @@ export default function Island() {
       if (taskQ && cur) init[taskQ.id] = cur.title;
       clearTimeout(leaveTimer.current);
       hoverOpened.current = false;
+      // A check-in covers the break question: ask it again once this is answered.
+      if (live.current.mode === "notice" && noticeRef.current?.kind === "breakTime") {
+        dropQueuedBreakTime();
+        queue.current.push(noticeRef.current);
+      }
       setQuestions(qs);
       setTasks(ts);
       setAnswers(init);
@@ -125,8 +134,10 @@ export default function Island() {
   useEvent<Notice>(
     "island:notice",
     (n) => {
-      if (mode === "checkin") queue.current.push(n);
-      else {
+      if (mode === "checkin") {
+        if (n.kind === "breakTime") dropQueuedBreakTime();
+        queue.current.push(n);
+      } else {
         hoverOpened.current = false;
         setNotice(n);
         setMode("notice");
@@ -183,8 +194,14 @@ export default function Island() {
     setShown(m);
   }, []);
 
+  const lastMode = useRef<Mode>("hidden");
   useEffect(() => {
-    const focus = mode === "checkin";
+    const wantsKeys = mode === "checkin";
+    // Take focus only when the check-in opens. This effect also runs whenever the content changes
+    // height (the task suggestions do on every letter), and refocusing the native window then
+    // interrupts typing.
+    const focus = wantsKeys && lastMode.current !== "checkin";
+    lastMode.current = mode;
     if (mode !== "hidden") {
       const cur = win.current;
       if (!cur.visible || W > cur.w || H > cur.h || focus) {
@@ -195,7 +212,7 @@ export default function Island() {
         api.islandLayout(w, h, focus);
       }
     }
-    if (!focus) api.islandReleaseFocus();
+    if (!wantsKeys) api.islandReleaseFocus();
     if (EXPANDED.has(mode)) setShown(mode);
     const fallback = window.setTimeout(settle, SETTLE_MS); // in case no transition fires
     return () => clearTimeout(fallback);
@@ -215,13 +232,18 @@ export default function Island() {
   // ---------- check-in actions ----------
   const visibleQs = questions.filter((q) => isVisible(q, answers));
 
-  const submit = useCallback(async () => {
+  const submit = useCallback(async (skipBreak = false) => {
     const missing = new Set(visibleQs.filter((q) => q.required && isEmptyAnswer(answers[q.id])).map((q) => q.id));
     if (missing.size) return setErrors(missing);
     const payload: AnswerMap = {};
     for (const q of visibleQs) payload[q.id] = answers[q.id] ?? null;
     try {
       await api.submitCheckin(payload);
+      if (skipBreak) {
+        // A "time for a break" notice queued behind this check-in no longer applies.
+        queue.current = queue.current.filter((n) => n.kind !== "breakReady");
+        await api.skipBreak();
+      }
       setPending(null);
       setFlash(true);
       setTimeout(() => setFlash(false), 1500);
@@ -274,9 +296,25 @@ export default function Island() {
     return () => clearInterval(id);
   }, [mode, settings?.autoDismissSeconds, snooze]);
 
+  // the daily break was taken or called off elsewhere: its question no longer applies
+  const wasDue = useRef(false);
+  useEffect(() => {
+    const due = !!snap?.breakDue;
+    if (wasDue.current && !due) {
+      dropQueuedBreakTime();
+      if (mode === "notice" && notice?.kind === "breakTime") collapse();
+    }
+    wasDue.current = due;
+  }, [snap?.breakDue, mode, notice, collapse]);
+
   // informational notices close on their own
   useEffect(() => {
     if (mode !== "notice" || !notice) return;
+    // Left unanswered, the break question counts as "stay working"; the reminder brings it back.
+    if (notice.kind === "breakTime") {
+      const id = setTimeout(collapse, 60_000);
+      return () => clearTimeout(id);
+    }
     if (notice.kind === "welcomeBack" || notice.kind === "dayDone" || notice.kind === "tempoSent") {
       const id = setTimeout(collapse, 9000);
       return () => clearTimeout(id);
@@ -292,7 +330,9 @@ export default function Island() {
     ? "Paused"
     : snap.phase === "work"
       ? `Focus block ${(snap.cycle % total) + 1} of ${total}`
-      : snap.phase === "shortBreak"
+      : snap.dailyBreak
+        ? "Daily break"
+        : snap.phase === "shortBreak"
         ? "Short break"
         : snap.phase === "longBreak"
           ? "Long break"
@@ -360,24 +400,50 @@ export default function Island() {
                     }}
                     tasks={tasks}
                     errors={errors}
-                    onSubmit={submit}
+                    onSubmit={() => submit()}
                     autoFocus
                   />
-                  <div className="foot">
-                    <span className="hint">Return saves. Esc {pending.manual ? "cancels" : "snoozes"}.</span>
-                    {!pending.manual && (
+                  {/* Saving is the main choice (what happens next); putting it off stays quiet. */}
+                  <div className="next">
+                    {snap.onBreak ? (
                       <>
-                        <button className="ibtn" onClick={skip}>
-                          Skip
+                        <button className="choice primary" onClick={() => submit()}>
+                          <Icon name="cup" size={19} />
+                          <span>
+                            <b>Save & take break</b>
+                            <small>
+                              {isBreak ? `${mmss(snap.remaining)} ${snap.paused ? "left, paused" : "left"}` : "Start it when you're ready"}
+                            </small>
+                          </span>
+                          <kbd>return</kbd>
                         </button>
-                        <button className="ibtn" onClick={snooze}>
-                          Snooze {settings?.snoozeMinutes ?? 5} min
+                        <button className="choice" onClick={() => submit(true)}>
+                          <Icon name="skip" size={17} />
+                          <span>
+                            <b>Save & skip break</b>
+                            <small>Next focus block starts now</small>
+                          </span>
                         </button>
                       </>
+                    ) : (
+                      <button className="choice primary single" onClick={() => submit()}>
+                        <Icon name="check" size={17} />
+                        <b>Save</b>
+                        <kbd>return</kbd>
+                      </button>
                     )}
-                    <button className="ibtn solid" onClick={submit}>
-                      Save
+                  </div>
+                  <div className="later">
+                    <button onClick={snooze}>
+                      {!pending.manual && <Icon name="clock" size={13} />}
+                      {pending.manual ? "Cancel" : `Remind me in ${settings?.snoozeMinutes ?? 5} min`}
+                      <kbd>esc</kbd>
                     </button>
+                    {!pending.manual && (
+                      <button onClick={skip} title="Keeps the time slot so you can fill it in from History">
+                        Mark as missed
+                      </button>
+                    )}
                   </div>
                 </>
               )}
@@ -444,7 +510,22 @@ export default function Island() {
                   </div>
                   <p>{notice.body}</p>
                   <div className="foot">
+                    {notice.kind === "breakTime" && (
+                      <button className="quiet" onClick={() => (api.dismissDailyBreak(), collapse())}>
+                        Skip today
+                      </button>
+                    )}
                     <span className="hint" />
+                    {notice.kind === "breakTime" && (
+                      <>
+                        <button className="ibtn" onClick={() => (api.deferDailyBreak(), collapse())}>
+                          Stay working
+                        </button>
+                        <button className="ibtn solid" onClick={() => (api.takeDailyBreak(), collapse())}>
+                          Take break
+                        </button>
+                      </>
+                    )}
                     {notice.kind === "breakReady" && (
                       <>
                         <button className="ibtn" onClick={() => (api.start("work"), collapse())}>

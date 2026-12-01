@@ -23,6 +23,8 @@ pub fn save_settings(app: AppHandle, core: State<Core>, settings: Settings) -> R
     s.long_break_minutes = s.long_break_minutes.clamp(1, 240);
     s.snooze_minutes = s.snooze_minutes.clamp(1, 120);
     s.idle_threshold_minutes = s.idle_threshold_minutes.clamp(1, 120);
+    s.break_time_minutes = s.break_time_minutes.clamp(1, 240);
+    s.break_reminder_minutes = s.break_reminder_minutes.clamp(1, 120);
     s.active_days.sort_unstable();
     s.active_days.dedup();
     s.active_days.retain(|d| *d < 7);
@@ -96,6 +98,26 @@ pub fn timer_resume(app: AppHandle) {
 #[tauri::command]
 pub fn timer_skip(app: AppHandle) {
     timer::skip(&app)
+}
+
+#[tauri::command]
+pub fn timer_skip_break(app: AppHandle) {
+    timer::skip_break(&app)
+}
+
+#[tauri::command]
+pub fn break_take(app: AppHandle) {
+    timer::take_daily_break(&app)
+}
+
+#[tauri::command]
+pub fn break_defer(app: AppHandle) {
+    timer::defer_daily_break(&app)
+}
+
+#[tauri::command]
+pub fn break_dismiss(app: AppHandle) {
+    timer::dismiss_daily_break(&app)
 }
 
 #[tauri::command]

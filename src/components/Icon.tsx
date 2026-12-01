@@ -56,6 +56,13 @@ const P: Record<string, React.ReactNode> = {
     </>
   ),
   check: <path d="M5.5 12.5l4 4 9-9" />,
+  cup: <path d="M5 9h11v5a4.5 4.5 0 0 1-4.5 4.5h-2A4.5 4.5 0 0 1 5 14zM16 10.5h1.2a2.3 2.3 0 0 1 0 4.6H16M8.5 3.5v2.5M12.5 3.5v2.5" />,
+  clock: (
+    <>
+      <circle cx="12" cy="12" r="8.5" />
+      <path d="M12 7.5V12l3 2" />
+    </>
+  ),
   trash: <path d="M5 7h14M10 7V5h4v2M7 7l1 12.5h8L17 7" />,
 };
 

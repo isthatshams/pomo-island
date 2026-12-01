@@ -94,7 +94,9 @@ fn apply(app: &AppHandle, snap: &Snapshot) {
     // Menu text only changes on state transitions, not every second.
     let changed = last
         .as_ref()
-        .map(|l| l.phase != snap.phase || l.paused != snap.paused || l.current_task != snap.current_task)
+        .map(|l| {
+            l.phase != snap.phase || l.paused != snap.paused || l.daily_break != snap.daily_break || l.current_task != snap.current_task
+        })
         .unwrap_or(true);
     if changed {
         let status = match snap.phase {
@@ -106,6 +108,7 @@ fn apply(app: &AppHandle, snap: &Snapshot) {
                 snap.cycles_before_long_break,
                 snap.current_task.as_ref().map(|t| format!(" · {t}")).unwrap_or_default()
             ),
+            Phase::ShortBreak | Phase::LongBreak if snap.daily_break => "Daily break".into(),
             Phase::ShortBreak => "Short break".into(),
             Phase::LongBreak => "Long break".into(),
         };
