@@ -162,6 +162,8 @@ mod mac {
             panel.setFloatingPanel(true);
             panel.setBecomesKeyOnlyIfNeeded(false);
             panel.setHidesOnDeactivate(false);
+            // Cmd+H hides the app; the island must stay, or check-ins never show.
+            panel.setCanHide(false);
             panel.setWorksWhenModal(true);
             panel.setLevel(ISLAND_LEVEL);
             panel.setCollectionBehavior(
